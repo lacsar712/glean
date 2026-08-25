@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Glean 拾灵 · 阅读高亮与批注</title>
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --card: #ffffff;
+    --border: #e5e7eb;
+    --text: #1f2937;
+    --muted: #6b7280;
+    --primary: #4f46e5;
+    --primary-hover: #4338ca;
+    --danger: #dc2626;
+    --danger-hover: #b91c1c;
+    --yellow: #f59e0b;
+    --green: #22c55e;
+    --blue: #3b82f6;
+    --pink: #ec4899;
+    --radius: 12px;
+    --shadow: 0 1px 3px rgba(0,0,0,.06), 0 4px 16px rgba(0,0,0,.05);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+      "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+  .topbar {
+    background: var(--card);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 24px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  .logo {
+    width: 32px; height: 32px;
+    border-radius: 8px;
+    background: linear-gradient(135deg, #6366f1, #8b5cf6);
+    color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 16px;
+  }
+  .topbar h1 { font-size: 17px; font-weight: 650; }
+  .topbar .sub { font-size: 13px; color: var(--muted); }
+  .container { max-width: 860px; margin: 28px auto 60px; padding: 0 20px; }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 20px 22px;
+    margin-bottom: 20px;
+  }
+  .card h2 {
+    font-size: 15px; font-weight: 650; margin-bottom: 14px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .card h2 .hint { font-size: 12px; font-weight: 400; color: var(--muted); }
+
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field label { font-size: 13px; color: var(--muted); font-weight: 500; }
+  input[type="text"], input[type="number"], textarea {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 12px;
+    font-size: 14px;
+    font-family: inherit;
+    color: var(--text);
+    background: #fff;
+    outline: none;
+    transition: border-color .15s, box-shadow .15s;
+    width: 100%;
+  }
+  input:focus, textarea:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(79,70,229,.12);
+  }
+  textarea { resize: vertical; min-height: 64px; }
+
+  .btn {
+    border: none;
+    border-radius: 8px;
+    padding: 9px 18px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background .15s, transform .05s;
+    font-family: inherit;
+  }
+  .btn:active { transform: scale(.97); }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-primary:hover { background: var(--primary-hover); }
+  .btn-ghost {
+    background: transparent; color: var(--muted);
+    border: 1px solid var(--border);
+  }
+  .btn-ghost:hover { background: #f3f4f6; color: var(--text); }
+  .btn-danger { background: #fef2f2; color: var(--danger); border: 1px solid #fecaca; }
+  .btn-danger:hover { background: var(--danger); color: #fff; border-color: var(--danger); }
+  .btn:disabled { opacity: .55; cursor: not-allowed; }
+
+  /* 颜色选择 */
+  .colors { display: flex; gap: 10px; }
+  .color-opt {
+    width: 34px; height: 34px; border-radius: 50%;
+    cursor: pointer;
+    border: 3px solid transparent;
+    position: relative;
+    transition: transform .1s;
+  }
+  .color-opt:hover { transform: scale(1.08); }
+  .color-opt.selected { border-color: var(--text); }
+  .color-opt[data-color="yellow"] { background: #fde047; }
+  .color-opt[data-color="green"]  { background: #86efac; }
+  .color-opt[data-color="blue"]   { background: #93c5fd; }
+  .color-opt[data-color="pink"]   { background: #f9a8d4; }
+
+  /* 高亮列表 */
+  .hl-item {
+    display: flex;
+    gap: 14px;
+    padding: 14px 16px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    margin-bottom: 10px;
+    background: #fff;
+    border-left-width: 5px;
+  }
+  .hl-item[data-color="yellow"] { border-left-color: var(--yellow); background: #fffdf2; }
+  .hl-item[data-color="green"]  { border-left-color: var(--green);  background: #f4fdf6; }
+  .hl-item[data-color="blue"]   { border-left-color: var(--blue);   background: #f5f9ff; }
+  .hl-item[data-color="pink"]   { border-left-color: var(--pink);   background: #fef6fb; }
+  .hl-main { flex: 1; min-width: 0; }
+  .hl-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+  .badge {
+    font-size: 12px; font-weight: 600;
+    background: #eef2ff; color: var(--primary);
+    padding: 2px 10px; border-radius: 999px;
+    font-variant-numeric: tabular-nums;
+  }
+  .hl-time { font-size: 12px; color: var(--muted); }
+  .hl-note { font-size: 14px; white-space: pre-wrap; word-break: break-word; }
+  .hl-note.empty { color: #9ca3af; font-style: italic; }
+  .hl-actions { display: flex; gap: 8px; flex-shrink: 0; }
+  .hl-actions .btn { padding: 6px 12px; font-size: 13px; }
+  .edit-box textarea { min-height: 72px; margin-bottom: 8px; }
+  .edit-actions { display: flex; gap: 8px; }
+
+  .empty {
+    text-align: center;
+    color: var(--muted);
+    padding: 34px 10px;
+    font-size: 14px;
+  }
+  .empty .icon { font-size: 30px; display: block; margin-bottom: 8px; }
+
+  .char-count { font-size: 12px; color: var(--muted); text-align: right; }
+  .char-count.over { color: var(--danger); font-weight: 600; }
+
+  /* Toast */
+  #toast {
+    position: fixed;
+    top: 70px; left: 50%;
+    transform: translateX(-50%) translateY(-8px);
+    padding: 10px 20px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 500;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .2s, transform .2s;
+    z-index: 100;
+    box-shadow: var(--shadow);
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  #toast.ok  { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+  #toast.err { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+
+  .field-grow { flex: 1; min-width: 180px; }
+  .offset-field { width: 130px; }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="logo">G</div>
+  <div>
+    <h1>Glean 拾灵 · 阅读高亮与批注</h1>
+    <div class="sub">对条目正文的任意区间创建高亮，并附加批注</div>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- 选择条目 -->
+  <section class="card">
+    <h2>条目 <span class="hint">输入 entry_id 以加载该条目下的高亮</span></h2>
+    <div class="row">
+      <div class="field field-grow">
+        <label for="entryIdInput">entry_id</label>
+        <input type="text" id="entryIdInput" placeholder="例如：entry-001 / 文章 UUID" />
+      </div>
+      <button class="btn btn-primary" id="loadBtn">加载高亮</button>
+    </div>
+  </section>
+
+  <!-- 新增高亮 -->
+  <section class="card" id="createCard" style="display:none;">
+    <h2>新增高亮 <span class="hint">起始偏移量须小于结束偏移量，批注最长 500 字</span></h2>
+    <div class="row" style="margin-bottom:12px;">
+      <div class="field offset-field">
+        <label for="startInput">start_offset</label>
+        <input type="number" id="startInput" min="0" step="1" value="0" />
+      </div>
+      <div class="field offset-field">
+        <label for="endInput">end_offset</label>
+        <input type="number" id="endInput" min="1" step="1" value="10" />
+      </div>
+      <div class="field">
+        <label>颜色</label>
+        <div class="colors" id="colorPicker">
+          <div class="color-opt selected" data-color="yellow" title="黄色"></div>
+          <div class="color-opt" data-color="green" title="绿色"></div>
+          <div class="color-opt" data-color="blue" title="蓝色"></div>
+          <div class="color-opt" data-color="pink" title="粉色"></div>
+        </div>
+      </div>
+    </div>
+    <div class="field" style="margin-bottom:12px;">
+      <label for="noteInput">批注（可选）</label>
+      <textarea id="noteInput" maxlength="500" placeholder="写下你对这段文字的想法…"></textarea>
+      <div class="char-count" id="noteCount">0 / 500</div>
+    </div>
+    <button class="btn btn-primary" id="createBtn">创建高亮</button>
+  </section>
+
+  <!-- 高亮列表 -->
+  <section class="card" id="listCard" style="display:none;">
+    <h2>高亮列表 <span class="hint" id="listCount"></span></h2>
+    <div id="highlightList"></div>
+  </section>
+
+</div>
+
+<div id="toast"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---------------- 状态 ----------------
+  var state = {
+    entryId: "",
+    highlights: [],
+    selectedColor: "yellow"
+  };
+
+  // ---------------- DOM ----------------
+  var $ = function (id) { return document.getElementById(id); };
+  var entryInput = $("entryIdInput");
+  var loadBtn = $("loadBtn");
+  var createCard = $("createCard");
+  var listCard = $("listCard");
+  var listEl = $("highlightList");
+  var listCount = $("listCount");
+  var startInput = $("startInput");
+  var endInput = $("endInput");
+  var noteInput = $("noteInput");
+  var noteCount = $("noteCount");
+  var createBtn = $("createBtn");
+  var colorPicker = $("colorPicker");
+  var toastEl = $("toast");
+
+  var COLOR_NAMES = { yellow: "黄色", green: "绿色", blue: "蓝色", pink: "粉色" };
+
+  // ---------------- 工具 ----------------
+  function escapeHtml(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  function toast(msg, ok) {
+    toastEl.textContent = msg;
+    toastEl.className = "show " + (ok ? "ok" : "err");
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function () { toastEl.className = ""; }, 2600);
+  }
+
+  function formatTime(iso) {
+    try {
+      var d = new Date(iso);
+      var p = function (n) { return String(n).padStart(2, "0"); };
+      return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) +
+        " " + p(d.getHours()) + ":" + p(d.getMinutes());
+    } catch (e) { return iso; }
+  }
+
+  // 统一 fetch 封装：把 FastAPI 的 422 校验错误转成可读消息
+  function api(method, url, body) {
+    var opts = { method: method, headers: {} };
+    if (body !== undefined) {
+      opts.headers["Content-Type"] = "application/json";
+      opts.body = JSON.stringify(body);
+    }
+    return fetch(url, opts).then(function (res) {
+      if (res.status === 204) return null;
+      return res.json().then(function (data) {
+        if (!res.ok) {
+          var msg = data.detail;
+          if (Array.isArray(msg)) {
+            msg = msg.map(function (e) {
+              var field = e.loc && e.loc.length ? e.loc[e.loc.length - 1] : "";
+              return (field ? field + "：" : "") + e.msg;
+            }).join("；");
+          }
+          throw new Error(msg || ("请求失败（HTTP " + res.status + "）"));
+        }
+        return data;
+      });
+    });
+  }
+
+  // ---------------- 业务操作 ----------------
+  function loadHighlights() {
+    var entryId = entryInput.value.trim();
+    if (!entryId) { toast("请先输入 entry_id", false); return; }
+    state.entryId = entryId;
+    loadBtn.disabled = true;
+    api("GET", "/api/highlights?entry_id=" + encodeURIComponent(entryId))
+      .then(function (list) {
+        state.highlights = list;
+        createCard.style.display = "";
+        listCard.style.display = "";
+        render();
+        toast("已加载 " + list.length + " 条高亮", true);
+      })
+      .catch(function (err) { toast(err.message, false); })
+      .finally(function () { loadBtn.disabled = false; });
+  }
+
+  function createHighlight() {
+    var body = {
+      entry_id: state.entryId,
+      start_offset: parseInt(startInput.value, 10),
+      end_offset: parseInt(endInput.value, 10),
+      color: state.selectedColor,
+      note: noteInput.value.trim() || null
+    };
+    if (isNaN(body.start_offset) || isNaN(body.end_offset)) {
+      toast("偏移量必须为非负整数", false); return;
+    }
+    createBtn.disabled = true;
+    api("POST", "/api/highlights", body)
+      .then(function () {
+        noteInput.value = "";
+        noteCount.textContent = "0 / 500";
+        toast("高亮创建成功", true);
+        return api("GET", "/api/highlights?entry_id=" + encodeURIComponent(state.entryId));
+      })
+      .then(function (list) { state.highlights = list; render(); })
+      .catch(function (err) { toast(err.message, false); })
+      .finally(function () { createBtn.disabled = false; });
+  }
+
+  function saveNote(id, textarea) {
+    api("PUT", "/api/highlights/" + id, { note: textarea.value })
+      .then(function () {
+        toast("批注已更新", true);
+        return api("GET", "/api/highlights?entry_id=" + encodeURIComponent(state.entryId));
+      })
+      .then(function (list) { state.highlights = list; render(); })
+      .catch(function (err) { toast(err.message, false); });
+  }
+
+  function removeHighlight(id) {
+    if (!window.confirm("确定删除这条高亮吗？此操作不可恢复。")) return;
+    api("DELETE", "/api/highlights/" + id)
+      .then(function () {
+        toast("高亮已删除", true);
+        state.highlights = state.highlights.filter(function (h) { return h.id !== id; });
+        render();
+      })
+      .catch(function (err) { toast(err.message, false); });
+  }
+
+  // ---------------- 渲染 ----------------
+  function render() {
+    listCount.textContent = "（" + state.highlights.length + " 条）";
+    if (!state.highlights.length) {
+      listEl.innerHTML =
+        '<div class="empty"><span class="icon">✦</span>该条目下暂无高亮，使用上方表单创建第一条吧。</div>';
+      return;
+    }
+    listEl.innerHTML = state.highlights.map(function (h) {
+      var noteHtml = h.note
+        ? '<div class="hl-note">' + escapeHtml(h.note) + '</div>'
+        : '<div class="hl-note empty">（未添加批注）</div>';
+      return (
+        '<div class="hl-item" data-color="' + h.color + '" data-id="' + h.id + '">' +
+          '<div class="hl-main">' +
+            '<div class="hl-meta">' +
+              '<span class="badge">[' + h.start_offset + ' – ' + h.end_offset + ']</span>' +
+              '<span class="hl-time">' + escapeHtml(COLOR_NAMES[h.color] || h.color) +
+                ' · 创建于 ' + formatTime(h.created_at) + '</span>' +
+            '</div>' +
+            noteHtml +
+          '</div>' +
+          '<div class="hl-actions">' +
+            '<button class="btn btn-ghost" data-act="edit">编辑批注</button>' +
+            '<button class="btn btn-danger" data-act="del">删除</button>' +
+          '</div>' +
+        '</div>'
+      );
+    }).join("");
+  }
+
+  function enterEdit(id) {
+    var item = listEl.querySelector('.hl-item[data-id="' + id + '"]');
+    var h = state.highlights.filter(function (x) { return x.id === id; })[0];
+    if (!item) return;
+    var main = item.querySelector(".hl-main");
+    main.innerHTML =
+      '<div class="edit-box">' +
+        '<textarea maxlength="500" placeholder="编辑批注内容（留空可清除批注）…">' +
+          escapeHtml(h.note || "") +
+        '</textarea>' +
+        '<div class="edit-actions">' +
+          '<button class="btn btn-primary" data-act="save">保存</button>' +
+          '<button class="btn btn-ghost" data-act="cancel">取消</button>' +
+        '</div>' +
+      '</div>';
+    var ta = main.querySelector("textarea");
+    ta.focus();
+    ta.setSelectionRange(ta.value.length, ta.value.length);
+  }
+
+  // ---------------- 事件绑定 ----------------
+  loadBtn.addEventListener("click", loadHighlights);
+  entryInput.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") loadHighlights();
+  });
+
+  colorPicker.addEventListener("click", function (e) {
+    var opt = e.target.closest(".color-opt");
+    if (!opt) return;
+    state.selectedColor = opt.getAttribute("data-color");
+    colorPicker.querySelectorAll(".color-opt").forEach(function (el) {
+      el.classList.toggle("selected", el === opt);
+    });
+  });
+
+  noteInput.addEventListener("input", function () {
+    noteCount.textContent = noteInput.value.length + " / 500";
+  });
+
+  createBtn.addEventListener("click", createHighlight);
+
+  listEl.addEventListener("click", function (e) {
+    var btn = e.target.closest("button[data-act]");
+    if (!btn) return;
+    var item = e.target.closest(".hl-item");
+    if (!item) return;
+    var id = parseInt(item.getAttribute("data-id"), 10);
+    var act = btn.getAttribute("data-act");
+    if (act === "edit") enterEdit(id);
+    else if (act === "del") removeHighlight(id);
+    else if (act === "save") saveNote(id, item.querySelector("textarea"));
+    else if (act === "cancel") render();
+  });
+})();
+</script>
+</body>
+</html>
