@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Glean 阅读高亮与批注</title>
+<style>
+  :root {
+    --bg: #f7f7f8;
+    --card: #ffffff;
+    --text: #1f2328;
+    --muted: #6b7280;
+    --border: #e5e7eb;
+    --primary: #2563eb;
+    --primary-hover: #1d4ed8;
+    --danger: #dc2626;
+    --danger-hover: #b91c1c;
+    --yellow: #fef3c7;
+    --green: #d1fae5;
+    --blue: #dbeafe;
+    --pink: #fce7f3;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+      "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+  }
+  .container {
+    max-width: 880px;
+    margin: 0 auto;
+    padding: 32px 20px 64px;
+  }
+  h1 {
+    font-size: 24px;
+    margin: 0 0 4px;
+  }
+  .subtitle {
+    color: var(--muted);
+    font-size: 14px;
+    margin: 0 0 24px;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+  .row {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  input[type="text"],
+  input[type="number"],
+  select,
+  textarea {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 14px;
+    font-family: inherit;
+    background: #fff;
+    color: var(--text);
+  }
+  textarea { min-height: 72px; resize: vertical; }
+  input:focus, select:focus, textarea:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+  }
+  label {
+    font-size: 13px;
+    color: var(--muted);
+    display: block;
+    margin-bottom: 4px;
+  }
+  .field { flex: 1; min-width: 120px; }
+  .field.narrow { min-width: 90px; max-width: 140px; }
+  button {
+    padding: 8px 14px;
+    border: none;
+    border-radius: 6px;
+    font-size: 14px;
+    cursor: pointer;
+    font-family: inherit;
+    background: var(--primary);
+    color: #fff;
+    transition: background 0.15s;
+  }
+  button:hover { background: var(--primary-hover); }
+  button.ghost {
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  button.ghost:hover { background: #f3f4f6; }
+  button.danger { background: var(--danger); }
+  button.danger:hover { background: var(--danger-hover); }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .section-title {
+    font-size: 15px;
+    font-weight: 600;
+    margin: 0 0 14px;
+  }
+  .highlight-item {
+    border: 1px solid var(--border);
+    border-left-width: 4px;
+    border-radius: 8px;
+    padding: 14px;
+    margin-bottom: 12px;
+    background: #fff;
+  }
+  .highlight-item.yellow { border-left-color: #f59e0b; background: var(--yellow); }
+  .highlight-item.green  { border-left-color: #10b981; background: var(--green); }
+  .highlight-item.blue   { border-left-color: #3b82f6; background: var(--blue); }
+  .highlight-item.pink   { border-left-color: #ec4899; background: var(--pink); }
+  .meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .offset-badge {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    background: rgba(0,0,0,0.06);
+    padding: 2px 6px;
+    border-radius: 4px;
+  }
+  .note-text {
+    margin: 6px 0 10px;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .note-empty {
+    color: var(--muted);
+    font-style: italic;
+    margin: 6px 0 10px;
+  }
+  .actions { display: flex; gap: 8px; }
+  .empty-state {
+    text-align: center;
+    padding: 32px 16px;
+    color: var(--muted);
+    font-size: 14px;
+  }
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #111827;
+    color: #fff;
+    padding: 10px 18px;
+    border-radius: 8px;
+    font-size: 14px;
+    opacity: 0;
+    transition: opacity 0.2s;
+    pointer-events: none;
+    z-index: 1000;
+  }
+  .toast.show { opacity: 0.95; }
+  .toast.error { background: var(--danger); }
+  .color-swatch {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+    vertical-align: middle;
+    margin-right: 4px;
+    border: 1px solid rgba(0,0,0,0.1);
+  }
+  .color-swatch.yellow { background: #fbbf24; }
+  .color-swatch.green  { background: #34d399; }
+  .color-swatch.blue   { background: #60a5fa; }
+  .color-swatch.pink   { background: #f472b6; }
+  .edit-area { margin-top: 8px; }
+  .edit-area textarea { margin-bottom: 8px; }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Glean 阅读高亮与批注</h1>
+  <p class="subtitle">对条目正文的高亮区间进行创建、查询、编辑批注与删除。</p>
+
+  <div class="card">
+    <div class="section-title">选择条目</div>
+    <div class="row">
+      <div class="field">
+        <label for="entryIdInput">entry_id</label>
+        <input type="text" id="entryIdInput" placeholder="例如：entry-001" />
+      </div>
+      <div style="align-self:flex-end;">
+        <button id="loadBtn">加载高亮</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="section-title">新增高亮</div>
+    <div class="row">
+      <div class="field narrow">
+        <label for="startOffset">start_offset</label>
+        <input type="number" id="startOffset" min="0" value="0" />
+      </div>
+      <div class="field narrow">
+        <label for="endOffset">end_offset</label>
+        <input type="number" id="endOffset" min="0" value="10" />
+      </div>
+      <div class="field narrow">
+        <label for="colorSelect">颜色</label>
+        <select id="colorSelect">
+          <option value="yellow">黄色</option>
+          <option value="green">绿色</option>
+          <option value="blue">蓝色</option>
+          <option value="pink">粉色</option>
+        </select>
+      </div>
+    </div>
+    <div style="margin-top:12px;">
+      <label for="noteInput">批注（可选，最多 500 字）</label>
+      <textarea id="noteInput" maxlength="500" placeholder="写下你的批注..."></textarea>
+    </div>
+    <div class="row" style="margin-top:12px; justify-content:space-between;">
+      <span class="hint" id="noteCounter">0 / 500</span>
+      <button id="createBtn">创建高亮</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="section-title">
+      高亮列表 <span id="listCount" style="color:var(--muted); font-weight:normal; font-size:13px;"></span>
+    </div>
+    <div id="highlightList">
+      <div class="empty-state">请先输入 entry_id 并加载。</div>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+  const API = "/api/highlights";
+  const state = { entryId: "", highlights: [] };
+
+  const $ = (id) => document.getElementById(id);
+  const listEl = $("highlightList");
+  const countEl = $("listCount");
+
+  function toast(msg, isError = false) {
+    const t = $("toast");
+    t.textContent = msg;
+    t.className = "toast show" + (isError ? " error" : "");
+    setTimeout(() => { t.className = "toast" + (isError ? " error" : ""); }, 2200);
+  }
+
+  function formatTime(iso) {
+    try {
+      const d = new Date(iso);
+      return d.toLocaleString();
+    } catch { return iso; }
+  }
+
+  function escapeHtml(s) {
+    if (s == null) return "";
+    return String(s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function colorLabel(c) {
+    return { yellow: "黄色", green: "绿色", blue: "蓝色", pink: "粉色" }[c] || c;
+  }
+
+  function renderList() {
+    countEl.textContent = state.highlights.length ? `（共 ${state.highlights.length} 条）` : "";
+    if (!state.entryId) {
+      listEl.innerHTML = '<div class="empty-state">请先输入 entry_id 并加载。</div>';
+      return;
+    }
+    if (state.highlights.length === 0) {
+      listEl.innerHTML = '<div class="empty-state">该条目下暂无高亮，可在上方创建。</div>';
+      return;
+    }
+    listEl.innerHTML = state.highlights.map(h => `
+      <div class="highlight-item ${h.color}" data-id="${h.id}">
+        <div class="meta">
+          <span>
+            <span class="color-swatch ${h.color}"></span>
+            ${colorLabel(h.color)}
+            <span class="offset-badge">[${h.start_offset}, ${h.end_offset})</span>
+          </span>
+          <span>创建于 ${formatTime(h.created_at)}</span>
+        </div>
+        ${h.note
+          ? `<div class="note-text">${escapeHtml(h.note)}</div>`
+          : `<div class="note-empty">（暂无批注）</div>`}
+        <div class="actions">
+          <button class="ghost" data-action="edit">编辑批注</button>
+          <button class="danger" data-action="delete">删除</button>
+        </div>
+        <div class="edit-area" id="edit-${h.id}" hidden>
+          <textarea maxlength="500" placeholder="批注内容（留空清除）">${escapeHtml(h.note || "")}</textarea>
+          <div class="actions">
+            <button data-action="save">保存</button>
+            <button class="ghost" data-action="cancel">取消</button>
+          </div>
+        </div>
+      </div>
+    `).join("");
+  }
+
+  async function loadHighlights() {
+    const entryId = $("entryIdInput").value.trim();
+    if (!entryId) { toast("请输入 entry_id", true); return; }
+    state.entryId = entryId;
+    try {
+      const res = await fetch(`${API}?entry_id=${encodeURIComponent(entryId)}`);
+      if (!res.ok) throw new Error("查询失败");
+      state.highlights = await res.json();
+      renderList();
+      toast(`已加载 ${state.highlights.length} 条高亮`);
+    } catch (e) {
+      toast(e.message, true);
+    }
+  }
+
+  async function createHighlight() {
+    const entryId = $("entryIdInput").value.trim();
+    if (!entryId) { toast("请先输入 entry_id", true); return; }
+    const body = {
+      entry_id: entryId,
+      start_offset: parseInt($("startOffset").value, 10),
+      end_offset: parseInt($("endOffset").value, 10),
+      color: $("colorSelect").value,
+      note: $("noteInput").value.trim() || null,
+    };
+    try {
+      const res = await fetch(API, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        const msg = data.detail
+          ? (Array.isArray(data.detail) ? data.detail.map(d => d.msg).join("；") : data.detail)
+          : "创建失败";
+        throw new Error(msg);
+      }
+      state.highlights.push(data);
+      state.highlights.sort((a, b) => a.start_offset - b.start_offset || a.id - b.id);
+      renderList();
+      $("noteInput").value = "";
+      updateCounter();
+      toast("高亮已创建");
+    } catch (e) {
+      toast(e.message, true);
+    }
+  }
+
+  async function saveNote(id, textarea) {
+    const note = textarea.value.trim() || null;
+    try {
+      const res = await fetch(`${API}/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ note }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        const msg = data.detail
+          ? (Array.isArray(data.detail) ? data.detail.map(d => d.msg).join("；") : data.detail)
+          : "更新失败";
+        throw new Error(msg);
+      }
+      const idx = state.highlights.findIndex(h => h.id === id);
+      if (idx >= 0) state.highlights[idx] = data;
+      renderList();
+      toast("批注已更新");
+    } catch (e) {
+      toast(e.message, true);
+    }
+  }
+
+  async function deleteHighlight(id) {
+    if (!confirm("确定删除该高亮吗？")) return;
+    try {
+      const res = await fetch(`${API}/${id}`, { method: "DELETE" });
+      if (res.status === 204) {
+        state.highlights = state.highlights.filter(h => h.id !== id);
+        renderList();
+        toast("高亮已删除");
+      } else {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.detail || "删除失败");
+      }
+    } catch (e) {
+      toast(e.message, true);
+    }
+  }
+
+  function updateCounter() {
+    $("noteCounter").textContent = `${$("noteInput").value.length} / 500`;
+  }
+
+  $("loadBtn").addEventListener("click", loadHighlights);
+  $("createBtn").addEventListener("click", createHighlight);
+  $("noteInput").addEventListener("input", updateCounter);
+  $("entryIdInput").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") loadHighlights();
+  });
+
+  listEl.addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-action]");
+    if (!btn) return;
+    const item = btn.closest(".highlight-item");
+    const id = parseInt(item.dataset.id, 10);
+    const action = btn.dataset.action;
+    const editArea = $("edit-" + id);
+
+    if (action === "edit") {
+      editArea.hidden = false;
+      editArea.querySelector("textarea").focus();
+    } else if (action === "cancel") {
+      editArea.hidden = true;
+    } else if (action === "save") {
+      saveNote(id, editArea.querySelector("textarea"));
+    } else if (action === "delete") {
+      deleteHighlight(id);
+    }
+  });
+
+  renderList();
+  updateCounter();
+</script>
+</body>
+</html>
