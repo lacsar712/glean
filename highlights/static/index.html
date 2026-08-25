@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Glean 高亮与批注</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+         background: #f6f7f9; color: #222; padding: 24px; }
+  .container { max-width: 760px; margin: 0 auto; }
+  h1 { font-size: 20px; margin-bottom: 16px; }
+  .card { background: #fff; border: 1px solid #e3e5e8; border-radius: 8px;
+          padding: 16px; margin-bottom: 16px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  input, select, textarea { padding: 8px 10px; border: 1px solid #ccc;
+          border-radius: 6px; font-size: 14px; font-family: inherit; }
+  input[type=number] { width: 110px; }
+  textarea { width: 100%; min-height: 60px; resize: vertical; margin-top: 8px; }
+  button { padding: 8px 14px; border: none; border-radius: 6px; cursor: pointer;
+           font-size: 14px; background: #2563eb; color: #fff; }
+  button.ghost { background: #e5e7eb; color: #333; }
+  button.danger { background: #dc2626; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .hl-item { border-left: 6px solid #ccc; padding: 10px 12px; margin-bottom: 10px;
+             background: #fafafa; border-radius: 6px; }
+  .hl-item.yellow { border-color: #facc15; }
+  .hl-item.green  { border-color: #4ade80; }
+  .hl-item.blue   { border-color: #60a5fa; }
+  .hl-item.pink   { border-color: #f472b6; }
+  .hl-meta { font-size: 12px; color: #666; margin-bottom: 6px; }
+  .hl-note { white-space: pre-wrap; margin-bottom: 8px; font-size: 14px; }
+  .hl-note.empty { color: #999; font-style: italic; }
+  .msg { font-size: 13px; margin-top: 8px; min-height: 18px; }
+  .msg.error { color: #dc2626; }
+  .msg.ok { color: #16a34a; }
+  .grow { flex: 1; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Glean 阅读高亮与批注</h1>
+
+  <div class="card">
+    <div class="row">
+      <input id="entryIdInput" class="grow" placeholder="输入 entry_id，例如 entry-123">
+      <button id="loadBtn">加载高亮</button>
+    </div>
+    <div id="loadMsg" class="msg"></div>
+  </div>
+
+  <div class="card" id="createCard" style="display:none">
+    <h3 style="margin-bottom:10px;font-size:15px">新增高亮</h3>
+    <div class="row">
+      <input type="number" id="startOffset" min="0" placeholder="start_offset">
+      <input type="number" id="endOffset" min="0" placeholder="end_offset">
+      <select id="colorSelect">
+        <option value="yellow">yellow</option>
+        <option value="green">green</option>
+        <option value="blue">blue</option>
+        <option value="pink">pink</option>
+      </select>
+    </div>
+    <textarea id="noteInput" maxlength="500" placeholder="批注（可选，最长 500 字符）"></textarea>
+    <div class="row" style="margin-top:8px">
+      <button id="createBtn">创建高亮</button>
+    </div>
+    <div id="createMsg" class="msg"></div>
+  </div>
+
+  <div class="card" id="listCard" style="display:none">
+    <h3 style="margin-bottom:10px;font-size:15px">高亮列表 <span id="listCount" style="color:#888"></span></h3>
+    <div id="highlightList"></div>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let currentEntryId = null;
+
+function showMsg(el, text, ok = false) {
+  el.textContent = text || '';
+  el.className = 'msg' + (text ? (ok ? ' ok' : ' error') : '');
+}
+
+async function api(path, options = {}) {
+  const resp = await fetch(path, {
+    headers: { 'Content-Type': 'application/json' },
+    ...options,
+  });
+  if (resp.status === 204) return null;
+  const data = await resp.json().catch(() => null);
+  if (!resp.ok) {
+    const detail = data && data.detail;
+    throw new Error(typeof detail === 'string' ? detail : JSON.stringify(detail || resp.status));
+  }
+  return data;
+}
+
+async function loadHighlights() {
+  const entryId = $('entryIdInput').value.trim();
+  if (!entryId) { showMsg($('loadMsg'), '请输入 entry_id'); return; }
+  currentEntryId = entryId;
+  try {
+    const list = await api('/api/highlights?entry_id=' + encodeURIComponent(entryId));
+    showMsg($('loadMsg'), '');
+    $('createCard').style.display = 'block';
+    $('listCard').style.display = 'block';
+    renderList(list);
+  } catch (e) {
+    showMsg($('loadMsg'), '加载失败：' + e.message);
+  }
+}
+
+function renderList(list) {
+  $('listCount').textContent = `（共 ${list.length} 条）`;
+  const box = $('highlightList');
+  box.innerHTML = '';
+  if (!list.length) {
+    box.innerHTML = '<div style="color:#999;font-size:14px">暂无高亮</div>';
+    return;
+  }
+  for (const hl of list) {
+    const item = document.createElement('div');
+    item.className = 'hl-item ' + hl.color;
+
+    const meta = document.createElement('div');
+    meta.className = 'hl-meta';
+    meta.textContent = `#${hl.id} · ${hl.color} · 区间 [${hl.start_offset}, ${hl.end_offset}) · 更新于 ${hl.updated_at}`;
+    item.appendChild(meta);
+
+    const note = document.createElement('div');
+    note.className = 'hl-note' + (hl.note ? '' : ' empty');
+    note.textContent = hl.note || '（无批注）';
+    item.appendChild(note);
+
+    const actions = document.createElement('div');
+    actions.className = 'row';
+
+    const editBtn = document.createElement('button');
+    editBtn.className = 'ghost';
+    editBtn.textContent = '编辑批注';
+    editBtn.onclick = () => editNote(item, hl, note);
+
+    const delBtn = document.createElement('button');
+    delBtn.className = 'danger';
+    delBtn.textContent = '删除';
+    delBtn.onclick = () => removeHighlight(hl.id);
+
+    actions.appendChild(editBtn);
+    actions.appendChild(delBtn);
+    item.appendChild(actions);
+    box.appendChild(item);
+  }
+}
+
+function editNote(item, hl, noteEl) {
+  const ta = document.createElement('textarea');
+  ta.maxLength = 500;
+  ta.value = hl.note || '';
+  noteEl.replaceWith(ta);
+
+  const actions = item.querySelector('.row');
+  actions.innerHTML = '';
+
+  const saveBtn = document.createElement('button');
+  saveBtn.textContent = '保存';
+  saveBtn.onclick = async () => {
+    saveBtn.disabled = true;
+    try {
+      await api(`/api/highlights/${hl.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ note: ta.value }),
+      });
+      await loadHighlights();
+    } catch (e) {
+      alert('保存失败：' + e.message);
+      saveBtn.disabled = false;
+    }
+  };
+
+  const cancelBtn = document.createElement('button');
+  cancelBtn.className = 'ghost';
+  cancelBtn.textContent = '取消';
+  cancelBtn.onclick = () => loadHighlights();
+
+  actions.appendChild(saveBtn);
+  actions.appendChild(cancelBtn);
+  ta.focus();
+}
+
+async function removeHighlight(id) {
+  if (!confirm(`确认删除高亮 #${id}？`)) return;
+  try {
+    await api(`/api/highlights/${id}`, { method: 'DELETE' });
+    await loadHighlights();
+  } catch (e) {
+    alert('删除失败：' + e.message);
+  }
+}
+
+async function createHighlight() {
+  const start = parseInt($('startOffset').value, 10);
+  const end = parseInt($('endOffset').value, 10);
+  const color = $('colorSelect').value;
+  const note = $('noteInput').value;
+
+  if (Number.isNaN(start) || Number.isNaN(end) || start < 0 || end < 0) {
+    showMsg($('createMsg'), 'offset 必须为非负整数'); return;
+  }
+  if (start >= end) {
+    showMsg($('createMsg'), 'start_offset 必须小于 end_offset'); return;
+  }
+  if (note.length > 500) {
+    showMsg($('createMsg'), '批注最长 500 字符'); return;
+  }
+
+  $('createBtn').disabled = true;
+  try {
+    await api('/api/highlights', {
+      method: 'POST',
+      body: JSON.stringify({
+        entry_id: currentEntryId,
+        start_offset: start,
+        end_offset: end,
+        color,
+        note: note || null,
+      }),
+    });
+    $('startOffset').value = '';
+    $('endOffset').value = '';
+    $('noteInput').value = '';
+    showMsg($('createMsg'), '创建成功', true);
+    await loadHighlights();
+  } catch (e) {
+    showMsg($('createMsg'), '创建失败：' + e.message);
+  } finally {
+    $('createBtn').disabled = false;
+  }
+}
+
+$('loadBtn').onclick = loadHighlights;
+$('createBtn').onclick = createHighlight;
+$('entryIdInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') loadHighlights();
+});
+</script>
+</body>
+</html>
