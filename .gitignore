@@ -1,0 +1,120 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+# Python lib folders (not frontend src/lib)
+/lib/
+/lib64/
+backend/lib/
+backend/lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+.mypy_cache/
+.ruff_cache/
+.pyright/
+.pytype/
+.turbo
+.turbo/
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+env/
+
+# IDE / AI assistants
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.project
+.classpath
+.settings/
+.claude/
+.cursor/
+.cursorrules
+.mimocode/
+.agent/
+.agents/
+
+# Testing / coverage
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+coverage/
+coverage.xml
+*.cover
+*.py,cover
+.hypothesis/
+.pytest_cache/
+
+# Build outputs
+dist/
+build/
+# Allow electron build assets
+!frontend/apps/web/build/
+frontend/apps/*/dist/
+*.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-error.log*
+
+# Electron
+dist-electron/
+release/
+*.dmg
+*.exe
+*.AppImage
+*.deb
+*.rpm
+
+# Environment / secrets
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# OS
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Temporary / cache
+*.tmp
+*.temp
+.cache/
+.parcel-cache/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Docker
+.docker/
+
+# Database
+*.db
+*.sqlite3
+
+# Misc project junk
+docs/
+*.bak
+*.orig
+*.rej

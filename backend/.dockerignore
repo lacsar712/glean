@@ -1,0 +1,26 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# Tests (not needed in runtime image)
+**/tests/
+**/test_*.py
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+*.md
+!**/README.md
+
+# Local env
+.env
+.env.*

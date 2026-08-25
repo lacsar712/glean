@@ -1,0 +1,28 @@
+# Dependencies & caches
+node_modules/
+.pnpm-store/
+.turbo/
+dist/
+coverage/
+*.log
+
+# Electron release artifacts
+**/release/
+dist-electron/
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+*.md
+!**/README.md
+
+# Local env
+.env
+.env.*
+
+# Tests
+**/__tests__/
+**/*.test.ts
+**/*.test.tsx
+**/vitest.config.ts
