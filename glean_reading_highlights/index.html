@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Glean · 阅读高亮与批注</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --line: #e5e7eb;
+      --text: #1f2933;
+      --muted: #6b7280;
+      --brand: #3b6cff;
+      --yellow: #fff3b0;
+      --green: #c8f0d2;
+      --blue: #cfe3ff;
+      --pink: #ffd6e7;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    header {
+      background: var(--card);
+      border-bottom: 1px solid var(--line);
+      padding: 18px 24px;
+    }
+    header h1 { margin: 0; font-size: 20px; }
+    header p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+    main { max-width: 820px; margin: 24px auto; padding: 0 16px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 18px;
+    }
+    .card h2 { margin: 0 0 14px; font-size: 15px; }
+    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    input, select, textarea {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      font-size: 14px;
+      font-family: inherit;
+    }
+    textarea { resize: vertical; min-height: 56px; }
+    .row { display: flex; gap: 12px; flex-wrap: wrap; }
+    .row > div { flex: 1; min-width: 120px; }
+    button {
+      border: none;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 13px;
+      cursor: pointer;
+      background: var(--brand);
+      color: #fff;
+    }
+    button.ghost { background: #eef1f6; color: var(--text); }
+    button.danger { background: #ffe1e1; color: #c0392b; }
+    button:hover { opacity: .9; }
+    .actions { margin-top: 14px; display: flex; gap: 10px; }
+    .hint { font-size: 12px; margin-top: 10px; min-height: 16px; }
+    .hint.err { color: #c0392b; }
+    .hint.ok { color: #1e874b; }
+    .hl {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+    }
+    .hl-top { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+    .swatch { width: 16px; height: 16px; border-radius: 4px; border: 1px solid rgba(0,0,0,.1); }
+    .swatch.yellow { background: var(--yellow); }
+    .swatch.green { background: var(--green); }
+    .swatch.blue { background: var(--blue); }
+    .swatch.pink { background: var(--pink); }
+    .hl-meta { font-size: 12px; color: var(--muted); }
+    .hl-id { margin-left: auto; font-size: 12px; color: var(--muted); }
+    .note { font-size: 14px; margin: 6px 0; white-space: pre-wrap; }
+    .note.empty { color: var(--muted); font-style: italic; }
+    .hl-actions { display: flex; gap: 8px; margin-top: 8px; }
+    .empty-state { color: var(--muted); font-size: 14px; text-align: center; padding: 20px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Glean · 阅读高亮与批注</h1>
+    <p>输入 entry_id 查看高亮列表，可新增高亮、编辑批注、删除。</p>
+  </header>
+
+  <main>
+    <div class="card">
+      <h2>选择条目</h2>
+      <div class="row">
+        <div style="flex:3">
+          <label for="entryId">entry_id</label>
+          <input id="entryId" placeholder="例如：article-001" value="article-001" />
+        </div>
+        <div style="flex:1; display:flex; align-items:flex-end">
+          <button id="loadBtn" style="width:100%">加载高亮</button>
+        </div>
+      </div>
+      <div id="loadHint" class="hint"></div>
+    </div>
+
+    <div class="card">
+      <h2>新增高亮</h2>
+      <div class="row">
+        <div><label>start_offset</label><input id="startOffset" type="number" min="0" value="0" /></div>
+        <div><label>end_offset</label><input id="endOffset" type="number" min="0" value="10" /></div>
+        <div>
+          <label>color</label>
+          <select id="color">
+            <option value="yellow">yellow</option>
+            <option value="green">green</option>
+            <option value="blue">blue</option>
+            <option value="pink">pink</option>
+          </select>
+        </div>
+      </div>
+      <div style="margin-top:12px">
+        <label>note（批注，可选，≤500 字）</label>
+        <textarea id="note" maxlength="500" placeholder="写点想法…"></textarea>
+      </div>
+      <div class="actions">
+        <button id="createBtn">创建高亮</button>
+      </div>
+      <div id="createHint" class="hint"></div>
+    </div>
+
+    <div class="card">
+      <h2>高亮列表</h2>
+      <div id="list"></div>
+    </div>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
